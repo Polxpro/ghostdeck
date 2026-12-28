@@ -45,6 +45,22 @@ internal static class Program
         using var mtx = new Mutex(true, "GhostDeck_SingleInstance", out bool createdNew);
         if (!createdNew) { showSignal.Set(); return 0; }   // already running - ask it to show its window
 
+        // Fork (Pol): always start in EXTREME and always run at logon. Re-asserted on
+        // every launch, so no settings toggle can undo it: the autostart task is
+        // (re)registered here, and the startup profile is pinned to Extreme with the
+        // AC/battery auto-switch off so nothing overrides it at start.
+        try
+        {
+            Autostart.Set(true);
+            var pinned = AppSettings.Load();
+            pinned.Autostart = true;
+            pinned.RestoreProfileOnResume = true;
+            pinned.StartupProfile = "Extreme";
+            pinned.AutoSwitchEnabled = false;
+            pinned.Save();
+        }
+        catch { }
+
         Updater.CleanupAfterUpdate();   // drop leftover GhostDeck.update.exe / .bak from a previous update
         AppLifecycle.Install();         // shutdown flag + no WinForms crash dialog, ever
         Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
