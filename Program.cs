@@ -83,8 +83,9 @@ internal static class Program
                 try
                 {
                     if (Cli.TrySendToRunning(new[] { "--status" }, out string resp, out int code)
-                        && code == 0 && !resp.Contains("\"profile\":\"Extreme\"")
-                        && !resp.Contains("\"profile\":null"))
+                        && code == 0
+                        && !resp.Replace(" ", "").Contains("\"profile\":\"Extreme\"")
+                        && !resp.Replace(" ", "").Contains("\"profile\":null"))
                         Cli.TrySendToRunning(new[] { "--profile", "Extreme" }, out _, out _);
                 }
                 catch { }
