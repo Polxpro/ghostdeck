@@ -57,6 +57,10 @@ internal static class Program
             pinned.RestoreProfileOnResume = true;
             pinned.StartupProfile = "Extreme";
             pinned.AutoSwitchEnabled = false;
+            pinned.ProfileOnAC = "Extreme";
+            pinned.ProfileOnBattery = "Extreme";
+            pinned.ScheduleEnabled = false;
+            pinned.UpdateCheckEnabled = false;   // an official update would overwrite this fork
             pinned.Save();
         }
         catch { }
@@ -66,6 +70,29 @@ internal static class Program
         Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
+        // Fork (Pol) watchdog: the startup pin alone was not enough - the EC, MSI
+        // Center or a scene can drop the machine back to Balanced later, and this
+        // laptop shuts down from heat outside Extreme. Every 15 s ask the running
+        // app for its profile over its own CLI pipe and put Extreme back if it
+        // drifted. Status first, so nothing is re-applied (or shown) while it holds.
+        var watchdog = new Thread(() =>
+        {
+            Thread.Sleep(15000);
+            while (true)
+            {
+                try
+                {
+                    if (Cli.TrySendToRunning(new[] { "--status" }, out string resp, out int code)
+                        && code == 0 && !resp.Contains("\"profile\":\"Extreme\"")
+                        && !resp.Contains("\"profile\":null"))
+                        Cli.TrySendToRunning(new[] { "--profile", "Extreme" }, out _, out _);
+                }
+                catch { }
+                Thread.Sleep(15000);
+            }
+        }) { IsBackground = true, Name = "ExtremeWatchdog" };
+        watchdog.Start();
+
         Application.Run(new TrayContext());
 
         // "Remove" was pressed in Settings while the app was talking through GhostDeck's own
